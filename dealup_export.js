@@ -65,7 +65,8 @@ const spanFor=key=>{
  if(['Propone a SOCOM NUOVA SRL ordine per n veicoli','Passo','Città','CAP','Città_2','CAP_2','Partita IVA','Codice SDI','Pec','Telefono','Cellulare','Email'].includes(key))return 'span2';
  return 'span3';
 };
-function init(d){
+const contactFields=['Referente','Telefono','Cellulare','Email','Pec'];
+ function init(d){
  original=d;const box=document.getElementById('editfields');box.replaceChildren();
  const byKey=new Map(specs.map(s=>[s[0],s]));
  for(const section of sections){
@@ -82,7 +83,22 @@ function init(d){
    input.addEventListener('input',()=>{input.classList.toggle('missing',!input.value.trim())});input.addEventListener('change',()=>input.classList.toggle('missing',!input.value.trim()));
    el.append(input);grid.append(el);
   }
-  group.append(grid);box.append(group);
+  if(section.title==='ANAGRAFICA CLIENTE'){
+    const a=d.anagraficaCliente;
+    if(a && (!a.partitaIva || !d.welcome?.contatto?.vatValue || String(a.partitaIva)===String(d.welcome.contatto.vatValue))){
+      const contacts=Array.isArray(a.contatti)?a.contatti.filter(Boolean):[];
+      const set=(key,value)=>{const e=Array.from(grid.querySelectorAll('[data-field]')).find(e=>e.dataset.field===key);if(e){e.value=String(value??'');e.classList.toggle('missing',!e.value.trim());}};
+      if(a.pec)set('Pec',a.pec);
+      if(contacts.length){
+        const label=document.createElement('label');label.className='span6';label.textContent='Referente importato da DealUp';
+        const select=document.createElement('select');select.append(new Option('Inserimento manuale',''));
+        contacts.forEach((c,i)=>select.append(new Option(([c.nome,c.cognome].filter(Boolean).join(' ')||'Contatto '+(i+1))+(c.principale?' — Principale':''),String(i))));
+        const apply=()=>{if(select.value==='')return;const c=contacts[Number(select.value)];set('Referente',[c.nome,c.cognome].filter(Boolean).join(' '));set('Telefono',c.telefono||a.telefono||d.welcome?.contatto?.telefono);set('Cellulare',c.cellulare||'');set('Email',c.email||a.email||d.welcome?.contatto?.email);};
+        select.addEventListener('change',apply);label.append(select);grid.prepend(label);const primary=contacts.findIndex(c=>c.principale);if(primary>=0){select.value=String(primary);apply();}
+      }
+    }
+   }
+   group.append(grid);box.append(group);
  }
  const group=document.createElement('section');group.className='form-section';
  const h=document.createElement('h3');h.textContent='NOTE E COMMENTI';group.append(h);
@@ -102,7 +118,7 @@ function init(d){
  const label=document.createElement('label');label.className='span6';label.textContent='Altre note (senza prefisso automatico)';
  const t=document.createElement('textarea');t.rows=3;t.dataset.notes='1';t.placeholder='Scrivi qui eventuali altre note';label.append(t);grid.append(label);group.append(grid);box.append(group);
 }
-function prepared(){if(!original)throw Error('Seleziona un’offerta');const d=structuredClone(original),o={};for(const e of document.querySelectorAll('#editfields [data-field]')){if(e.value.trim()||e.dataset.field.startsWith('Allestimento '))o[e.dataset.field]=e.value.trim()}d.__contractOverrides=o;
+function prepared(){if(!original)throw Error('Seleziona un’offerta');const d=structuredClone(original),o={};for(const e of document.querySelectorAll('#editfields [data-field]')){if(e.value.trim()||e.dataset.field.startsWith('Allestimento ')||contactFields.includes(e.dataset.field))o[e.dataset.field]=e.value.trim()}d.__contractOverrides=o;
  // Riporta nel JSON di lavoro i testi modificati dall'utente, senza alterare l'offerta originale.
  for(const e of document.querySelectorAll('#editfields [data-imported-note]')){
   const i=Number(e.dataset.importedNote);
